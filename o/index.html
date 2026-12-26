@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- La page derrière « Ouvrir dans OSEF ». Le voyage est dans l'adresse, après « # » : il n'est envoyé à aucun site, cette page le lit sur place.
      Fabriquée par tools/page_partage.py, qui remplit les noms des villes et des compagnies. La forme du lien : src/invite.py. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-7B8OslYq9z9VKY26GuGc5lzhbMEOuUp4X1dDN7DD7rU='; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-CayrhuUePE5jt+LqrB1ooSDSKpsvbqmdNv/XOtW2KHs='; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <title>Un voyage trouvé avec OSEF</title><link rel="icon" href="logo.png">
 <meta property="og:site_name" content="OSEF"><meta property="og:title" content="Un voyage trouvé avec OSEF"><meta property="og:description" content="Clique pour voir les vols, les dates et le prix, puis l'ouvrir dans OSEF."><meta property="og:image" content="https://artynox.github.io/osef-releases/o/logo.png"><meta name="theme-color" content="#4b3bff">
@@ -48,7 +48,7 @@ function ligne(titre, v, ou) {
 const ymd = t => { const d = new Date(t); return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()] };
 function voyage([genre, n, , , corps], seul) {
   nombre(n, 1, 9); const f = document.createDocumentFragment(), a = el("article", "", null, f), liens = [];
-  let titre, total, debut, fin, l, sans = false, groupes = [];
+  let titre, total, debut, fin, l, sans = false, seule = false, groupes = [];
   if (genre) {
     const [villes, trajets] = corps; titre = villes.map(c => court(code(c[0]))).join(", puis "); total = 0; l = [];
     for (const [x, y] of trajets) if (Array.isArray(x)) { const v = x.map(vol), b = billet(y); total += b.prix; l.push(b); groupes.push([`Vol vers ${court(v.at(-1).vers)}`, v]); liens.push(...achat(b, v, n).map(u => [`Réserver le vol vers ${court(v.at(-1).vers)} sur ${b.source}`, u])) }
@@ -56,12 +56,12 @@ function voyage([genre, n, , , corps], seul) {
     const bouts = groupes.map(g => g[1] ? [g[1][0].t, g[1].at(-1).a] : [g[0], g[0]]); debut = bouts[0][0]; fin = bouts.at(-1)[1];
   } else {
     const A = corps[0].map(vol), R = corps[1].map(vol); l = corps.slice(2).map(billet); if (!l.length || l.length > 2) throw 0;
-    titre = lieu(A.at(-1).vers); total = l.reduce((t, b) => t + b.prix, 0); debut = A[0].t; fin = R.at(-1).a; groupes = [["Aller", A], ["Retour", R]];
+    titre = lieu(A.at(-1).vers); total = l.reduce((t, b) => t + b.prix, 0); debut = A[0].t; fin = (R.at(-1) || A.at(-1)).a; seule = !R.length; groupes = [["Aller", A], ...(seule ? [] : [["Retour", R]])];
     (l.length == 2 ? [[l[0], A, "l'aller "], [l[1], R, "le retour "]] : [[l[0], [...A, ...R], ""]]).forEach(([b, v, q]) => { const us = achat(b, v, n); us.forEach((u, i) => liens.push([`Réserver ${us.length > 1 ? `${court(v[i].de)} → ${court(v[i].vers)} ` : q}sur ${b.source}`, u])) });
   }
-  const nuits = Math.round((Date.UTC(...ymd(genre ? fin : corps[1].map(vol)[0].t)) - Date.UTC(...ymd(genre ? debut : corps[0].map(vol).at(-1).a))) / 864e5);
+  const nuits = seule ? 0 : Math.round((Date.UTC(...ymd(genre ? fin : corps[1].map(vol)[0].t)) - Date.UTC(...ymd(genre ? debut : corps[0].map(vol).at(-1).a))) / 864e5);
   el("h2", "", titre, a); const p = el("div", "", null, a); el("div", "prix", eur(Math.round(100 * total / n) / 100), p); el("div", "s", `par personne${n > 1 ? `, ${eur(Math.round(100 * total) / 100)} à ${n}` : ""}${sans ? ", sans les trajets en train ou en bus" : ""}`, p);
-  el("p", "", `Du ${jour(debut)} au ${jour(fin)}, ${plur(nuits, "nuit")}`, a);
+  el("p", "", seule ? `Le ${jour(debut)}, aller simple` : `Du ${jour(debut)} au ${jour(fin)}, ${plur(nuits, "nuit")}`, a);
   if (l.some(b => b.parti)) el("p", "ko", "Ce prix n'était déjà plus disponible à l'envoi.", a);
   if (debut < Date.now()) el("p", "ko", "Ce voyage est passé.", a);
   for (const g of groupes) if (g[1]) ligne(g[0], g[1], a); else el("div", "vol", `${jour(g[0])} : train, bus ou bateau, à réserver à part${g[2] == null ? "" : `, ${eur(g[2])} par personne, prix noté`}`, a);
