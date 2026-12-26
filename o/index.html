@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- La page derrière « Ouvrir dans OSEF ». Le voyage est dans l'adresse, après « # » : il n'est envoyé à aucun site, cette page le lit sur place.
      Fabriquée par tools/page_partage.py, qui remplit les noms des villes et des compagnies. La forme du lien : src/invite.py. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-KnZg9DGZ+u1bKoBEF5j/jlOJPHgZIMaBkaZzEXYlYhw='; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-7B8OslYq9z9VKY26GuGc5lzhbMEOuUp4X1dDN7DD7rU='; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <title>Un voyage trouvé avec OSEF</title><link rel="icon" href="logo.png">
 <meta property="og:site_name" content="OSEF"><meta property="og:title" content="Un voyage trouvé avec OSEF"><meta property="og:description" content="Clique pour voir les vols, les dates et le prix, puis l'ouvrir dans OSEF."><meta property="og:image" content="https://artynox.github.io/osef-releases/o/logo.png"><meta name="theme-color" content="#4b3bff">
@@ -22,7 +22,9 @@ const VILLES = {"AAA":"Anaa","AAC":"El Arish","AAE":"Annaba","AAG":"Arapoti","AA
 const m = document.getElementById("m"), el = (n, c, t, ou = m) => { const e = document.createElement(n); if (c) e.className = c; if (t != null) e.textContent = t; ou.append(e); return e };
 const lien = (u, t, c, ou) => { const a = el("a", "b " + c, t, ou); a.href = u; a.rel = "noreferrer noopener"; if (u.startsWith("https:")) a.target = "_blank"; return a };
 const eur = x => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: x % 1 ? 2 : 0 }).format(x);
-const jour = t => new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(t), heure = t => new Date(t).toISOString().slice(11, 16);
+const MOIS3 = ["jan", "fév", "mar", "avr", "mai", "jun", "jul", "aoû", "sep", "oct", "nov", "déc"], jourS = (t, weekday) => new Intl.DateTimeFormat("fr-FR", { weekday, timeZone: "UTC" }).format(t), p2 = n => String(n).padStart(2, "0");
+const jour = t => { const d = new Date(t); return `${jourS(t, "short")} ${d.getUTCDate()} ${MOIS3[d.getUTCMonth()]}` }, jourN = t => { const d = new Date(t); return `${jourS(t, "long")} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)}` };      // « jeu. 21 jan », « jeudi 21/01 »
+const heure = t => new Date(t).toISOString().slice(11, 16);
 const lieu = c => VILLES[c] ? `${VILLES[c]} (${c})` : c, court = c => VILLES[c] || c, plur = (n, x) => `${n} ${x}${n > 1 ? "s" : ""}`;
 const nombre = (x, a, b) => { if (typeof x != "number" || !(x >= a && x <= b)) throw 0; return x };
 const code = c => { if (!/^[A-Z0-9]{3}$/.test(c)) throw 0; return c };
@@ -40,7 +42,7 @@ const vol = t => {
 const billet = b => { if (b[1] != "Ryanair" && !VENDEURS[b[1]]) throw 0; return { prix: nombre(b[0], .01, 1e6), source: b[1], url: b[2], lu: nombre(b[3], 1e9, 4e9), parti: !!b[5] } };
 function ligne(titre, v, ou) {
   const a = v[0], z = v.at(-1), plus = Math.round((Date.UTC(...ymd(z.a)) - Date.UTC(...ymd(a.t))) / 864e5), d = el("div", "vol", null, ou);
-  el("span", "s", `${titre}, ${jour(a.t)}`, d); el("b", "", `${heure(a.t)} ${court(a.de)} → ${heure(z.a)}${plus > 0 ? ` (+${plus} j)` : ""} ${court(z.vers)}`, d);
+  el("span", "s", `${titre} ${jourN(a.t)}`, d); el("b", "", `${heure(a.t)} ${court(a.de)} → ${heure(z.a)}${plus > 0 ? ` (+${plus} j)` : ""} ${court(z.vers)}`, d);
   el("span", "s", `${lieu(a.de)} → ${lieu(z.vers)}, ${v.length > 1 ? `${plur(v.length - 1, "escale")} (${v.slice(1).map(s => court(s.de)).join(", ")})` : "direct"}, ${[...new Set(v.map(s => `${s.cie} ${s.num}`.trim()))].join(", ")}`, d);
 }
 const ymd = t => { const d = new Date(t); return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()] };
@@ -59,12 +61,12 @@ function voyage([genre, n, , , corps], seul) {
   }
   const nuits = Math.round((Date.UTC(...ymd(genre ? fin : corps[1].map(vol)[0].t)) - Date.UTC(...ymd(genre ? debut : corps[0].map(vol).at(-1).a))) / 864e5);
   el("h2", "", titre, a); const p = el("div", "", null, a); el("div", "prix", eur(Math.round(100 * total / n) / 100), p); el("div", "s", `par personne${n > 1 ? `, ${eur(Math.round(100 * total) / 100)} à ${n}` : ""}${sans ? ", sans les trajets en train ou en bus" : ""}`, p);
-  el("p", "", `${jour(debut)} au ${jour(fin)}, ${plur(nuits, "nuit")}`, a);
+  el("p", "", `Du ${jour(debut)} au ${jour(fin)}, ${plur(nuits, "nuit")}`, a);
   if (l.some(b => b.parti)) el("p", "ko", "Ce prix n'était déjà plus disponible à l'envoi.", a);
   if (debut < Date.now()) el("p", "ko", "Ce voyage est passé.", a);
   for (const g of groupes) if (g[1]) ligne(g[0], g[1], a); else el("div", "vol", `${jour(g[0])} : train, bus ou bateau, à réserver à part${g[2] == null ? "" : `, ${eur(g[2])} par personne, prix noté`}`, a);
   const lu = new Date(Math.min(...l.map(b => b.lu)) * 1000);
-  el("p", "s", `Prix lu sur ${[...new Set(l.map(b => b.source))].join(" et ")} le ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(lu)} à ${new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(lu)}.`, a);
+  el("p", "s", `Prix lu sur ${[...new Set(l.map(b => b.source))].join(" et ")} le ${lu.getDate()} ${MOIS3[lu.getMonth()]} ${lu.getFullYear()} à ${new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(lu)}.`, a);
   for (const [t, u] of liens) lien(u, t, "", a);
   return f;
 }
